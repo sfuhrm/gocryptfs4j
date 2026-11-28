@@ -61,7 +61,7 @@ jobs:
         run: sudo apt-get remove -y fuse3
 
       - name: Install FUSE
-        uses: awalsh128/cache-apt-pkgs-action@v1
+        uses: awalsh128/cache-apt-pkgs-action@v2
         with:
           # v1.x mounts via the fuse2 helper 'fusermount', v2.x via the fuse3
           # helper 'fusermount3'. On Ubuntu 24.04 the two packages conflict
