@@ -37,6 +37,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -297,6 +298,16 @@ class GocryptFsProviderOperationsTest {
         assertNull(Files.getFileAttributeView(file, DosFileAttributeView.class));
         assertThrows(UnsupportedOperationException.class,
                 () -> Files.readAttributes(file, DosFileAttributes.class));
+    }
+
+    @Test
+    void rootAttributes() throws IOException {
+        Path root = nio.getPath("/");
+        assertTrue(Files.isDirectory(root));
+        assertTrue(Files.readAttributes(root, BasicFileAttributes.class).isDirectory());
+        try (Stream<Path> walk = Files.walk(root)) {
+            assertEquals(root, walk.findFirst().orElse(null));
+        }
     }
 
     @Test
