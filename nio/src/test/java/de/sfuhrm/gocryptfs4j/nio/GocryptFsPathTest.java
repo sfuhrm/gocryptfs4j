@@ -15,6 +15,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.ProviderMismatchException;
 import java.nio.file.WatchEvent;
 import java.nio.file.WatchService;
 import java.util.ArrayList;
@@ -139,9 +140,24 @@ class GocryptFsPathTest {
     }
 
     @Test
+    void resolveRejectsPathsOfOtherProviders() {
+        Path base = nio.getPath("/a");
+        assertThrows(ProviderMismatchException.class, () -> base.resolve(Paths.get("/tmp/x")));
+        assertThrows(ProviderMismatchException.class, () -> base.resolve(Paths.get("x")));
+    }
+
+    @Test
     void resolveSiblingBehaviors() {
         assertEquals("/a/c", nio.getPath("/a/b").resolveSibling("c").toString());
         assertEquals("c", nio.getPath("a").resolveSibling("c").toString());
+    }
+
+    @Test
+    void resolveSiblingRejectsPathsOfOtherProviders() {
+        assertThrows(ProviderMismatchException.class,
+                () -> nio.getPath("/a/b").resolveSibling(Paths.get("/tmp/x")));
+        assertThrows(ProviderMismatchException.class,
+                () -> nio.getPath("/").resolveSibling(Paths.get("x")));
     }
 
     @Test

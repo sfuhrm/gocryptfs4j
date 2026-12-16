@@ -349,10 +349,11 @@ final class GocryptFsPath implements Path {
      *
      * @param other the path to resolve
      * @return the resolved path
+     * @throws ProviderMismatchException if {@code other} is not a gocryptfs path
      */
     @Override
     public Path resolve(Path other) {
-        Objects.requireNonNull(other, "other");
+        requireGocryptFsPath(other);
         if (other.isAbsolute()) {
             return other;
         }
@@ -387,15 +388,31 @@ final class GocryptFsPath implements Path {
      *
      * @param other the path to resolve
      * @return the resolved path
+     * @throws ProviderMismatchException if {@code other} is not a gocryptfs path
      */
     @Override
     public Path resolveSibling(Path other) {
-        Objects.requireNonNull(other, "other");
+        requireGocryptFsPath(other);
         Path parent = getParent();
         if (parent == null) {
             return other;
         }
         return parent.resolve(other);
+    }
+
+    /**
+     * Rejects a path from another provider. Resolving one would otherwise
+     * return it unchanged when absolute, and reinterpret its string in this
+     * filesystem when relative.
+     *
+     * @param other the path to check
+     * @throws ProviderMismatchException if {@code other} is not a gocryptfs path
+     */
+    private static void requireGocryptFsPath(Path other) {
+        Objects.requireNonNull(other, "other");
+        if (!(other instanceof GocryptFsPath)) {
+            throw new ProviderMismatchException();
+        }
     }
 
     /**
