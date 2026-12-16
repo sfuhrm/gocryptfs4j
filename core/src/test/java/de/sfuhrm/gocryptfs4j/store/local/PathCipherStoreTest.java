@@ -30,6 +30,7 @@ import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collections;
@@ -38,6 +39,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,6 +58,33 @@ class PathCipherStoreTest {
 
     @TempDir
     Path tmp;
+
+    @Test
+    void posixAttributesOfTheRootAreReadable() throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve("cipher"));
+        assumeTrue(Files.getFileStore(dir).supportsFileAttributeView("posix"),
+                "POSIX attributes not supported");
+        try (PathCipherStore store = new PathCipherStore(dir)) {
+            PosixFileAttributes attrs = store.posixAttributes(dir.toString());
+            assertNotNull(attrs);
+            assertTrue(attrs.isDirectory());
+            assertEquals(Files.getPosixFilePermissions(dir), attrs.permissions());
+        }
+    }
+
+    @Test
+    void posixAttributesOfTheRootCanBeSet() throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve("cipher"));
+        assumeTrue(Files.getFileStore(dir).supportsFileAttributeView("posix"),
+                "POSIX attributes not supported");
+        PosixFileAttributes before = Files.readAttributes(dir, PosixFileAttributes.class);
+        try (PathCipherStore store = new PathCipherStore(dir)) {
+            store.setPosixPermissions(dir.toString(), PosixFilePermissions.fromString("rwx------"));
+            store.setPosixOwner(dir.toString(), before.owner());
+            store.setPosixGroup(dir.toString(), before.group());
+        }
+        assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(dir));
+    }
 
     @Test
     void lockRootIsExclusivePerRootAndReleasedOnClose() throws Exception {
