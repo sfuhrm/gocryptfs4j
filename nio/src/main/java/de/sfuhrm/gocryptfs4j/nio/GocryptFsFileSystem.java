@@ -183,8 +183,12 @@ public final class GocryptFsFileSystem extends FileSystem {
      * Returns the core gocryptfs instance.
      *
      * @return the core gocryptfs instance
+     * @throws ClosedFileSystemException if the filesystem is closed
      */
     GocryptFs core() {
+        if (!open) {
+            throw new ClosedFileSystemException();
+        }
         return core;
     }
 
