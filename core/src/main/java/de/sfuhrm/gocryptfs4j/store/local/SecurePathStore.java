@@ -654,8 +654,15 @@ final class SecurePathStore implements CipherStore {
     @Override
     public @Nullable PosixFileAttributes posixAttributes(String name) throws IOException {
         Objects.requireNonNull(name, "name");
-        try (SecurePath parent = requireParent(name)) {
-            PosixFileAttributeView view = parent.dir().getFileAttributeView(parent.name(),
+        SecurePath parent = resolveParent(name);
+        if (parent == null) {
+            // The root directory itself.
+            PosixFileAttributeView view =
+                    secureRoot.getFileAttributeView(PosixFileAttributeView.class);
+            return view == null ? null : view.readAttributes();
+        }
+        try (SecurePath p = parent) {
+            PosixFileAttributeView view = p.dir().getFileAttributeView(p.name(),
                     PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
             return view == null ? null : view.readAttributes();
         }
@@ -666,8 +673,13 @@ final class SecurePathStore implements CipherStore {
             throws IOException {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(permissions, "permissions");
-        try (SecurePath parent = requireParent(name)) {
-            posixView(parent).setPermissions(permissions);
+        SecurePath parent = resolveParent(name);
+        if (parent == null) {
+            rootPosixView().setPermissions(permissions);
+            return;
+        }
+        try (SecurePath p = parent) {
+            posixView(p).setPermissions(permissions);
         }
     }
 
@@ -675,8 +687,13 @@ final class SecurePathStore implements CipherStore {
     public void setPosixOwner(String name, UserPrincipal owner) throws IOException {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(owner, "owner");
-        try (SecurePath parent = requireParent(name)) {
-            posixView(parent).setOwner(owner);
+        SecurePath parent = resolveParent(name);
+        if (parent == null) {
+            rootPosixView().setOwner(owner);
+            return;
+        }
+        try (SecurePath p = parent) {
+            posixView(p).setOwner(owner);
         }
     }
 
@@ -684,8 +701,13 @@ final class SecurePathStore implements CipherStore {
     public void setPosixGroup(String name, GroupPrincipal group) throws IOException {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(group, "group");
-        try (SecurePath parent = requireParent(name)) {
-            posixView(parent).setGroup(group);
+        SecurePath parent = resolveParent(name);
+        if (parent == null) {
+            rootPosixView().setGroup(group);
+            return;
+        }
+        try (SecurePath p = parent) {
+            posixView(p).setGroup(group);
         }
     }
 
@@ -706,8 +728,30 @@ final class SecurePathStore implements CipherStore {
      * @throws UnsupportedOperationException if the backing filesystem has no POSIX support
      */
     private PosixFileAttributeView posixView(SecurePath parent) throws IOException {
-        PosixFileAttributeView view = parent.dir().getFileAttributeView(parent.name(),
-                PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        return requirePosix(parent.dir().getFileAttributeView(parent.name(),
+                PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS));
+    }
+
+    /**
+     * Returns the POSIX attribute view of the root directory itself. The root
+     * has no parent to resolve, so the view comes from the cached
+     * {@link #secureRoot}, as in {@link #stat(String)}.
+     *
+     * @return the POSIX attribute view
+     * @throws UnsupportedOperationException if the backing filesystem has no POSIX support
+     */
+    private PosixFileAttributeView rootPosixView() {
+        return requirePosix(secureRoot.getFileAttributeView(PosixFileAttributeView.class));
+    }
+
+    /**
+     * Returns a POSIX attribute view, failing if the backing filesystem offers none.
+     *
+     * @param view the view, or {@code null} if the backing filesystem has none
+     * @return the view
+     * @throws UnsupportedOperationException if {@code view} is {@code null}
+     */
+    private static PosixFileAttributeView requirePosix(@Nullable PosixFileAttributeView view) {
         if (view == null) {
             throw new UnsupportedOperationException(
                     "POSIX attributes are not supported by the backing filesystem");
